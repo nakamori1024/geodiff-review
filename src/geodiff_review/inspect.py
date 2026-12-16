@@ -4,8 +4,6 @@ from pathlib import Path
 
 import pygeodiff
 
-_UNDEFINED_CRS = {("NONE", -1), ("NONE", 0), ("GDAL", 99999)}
-
 
 def crs_authority(schema: dict) -> tuple[str, int] | None:
     crs = schema.get("crs")
@@ -13,7 +11,10 @@ def crs_authority(schema: dict) -> tuple[str, int] | None:
         return None
     auth_name = crs.get("auth_name")
     auth_code = crs.get("auth_code")
-    if not auth_name or (auth_name.upper(), auth_code) in _UNDEFINED_CRS:
+    if not auth_name:
+        return None
+    authority = auth_name.upper()
+    if authority == "NONE" or (authority == "GDAL" and auth_code == 99999):
         return None
     return (auth_name, auth_code)
 

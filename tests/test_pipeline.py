@@ -72,6 +72,17 @@ def test_diff_gpkg_no_changes(before_gpkg):
     assert result["tables"]["roads"]["changes"] == []
 
 
+def test_diff_gpkg_uses_authority_code_instead_of_srs_id(remapped_crs_gpkg):
+    result = diff_gpkg(remapped_crs_gpkg, remapped_crs_gpkg)
+    crs = result["tables"]["points"]["geometry"]["crs"]
+    assert crs == {"auth_name": "EPSG", "auth_code": 6680}
+
+
+def test_diff_gpkg_custom_crs_is_null(custom_crs_gpkg):
+    result = diff_gpkg(custom_crs_gpkg, custom_crs_gpkg)
+    assert result["tables"]["points"]["geometry"]["crs"] is None
+
+
 def test_diff_gpkg_with_table_filter(before_multi_gpkg, after_multi_gpkg):
     result = diff_gpkg(before_multi_gpkg, after_multi_gpkg, tables=["roads"])
     assert list(result["tables"].keys()) == ["roads"]
