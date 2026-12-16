@@ -65,6 +65,8 @@ uv run geodiff-review --before before.gpkg --after after.gpkg --table roads --ta
 | Polygon / MultiPolygon | Fill + stroke |
 
 Tables with unsupported or mixed geometry types are shown in the diff table only (no map layer).
+If a table has no CRS authority (including `NONE` with any code), the report omits its map layer.
+The JSON output keeps the original coordinates and sets `geometry.crs` to `null`.
 
 ## Development
 

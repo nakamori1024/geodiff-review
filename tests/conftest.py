@@ -1,4 +1,6 @@
+import sqlite3
 import warnings
+from contextlib import closing
 from pathlib import Path
 
 import numpy as np
@@ -61,6 +63,50 @@ def no_crs_gpkg(tmp_path_factory):
             layer_options={"FID": "id"},
         )
     return dst
+
+
+def _write_crs_gpkg(dst, crs, srs_id, auth_name, auth_code):
+    # An empty layer lets us change the local ID without rewriting geometry headers.
+    write(
+        dst,
+        np.array([], dtype=object),
+        [],
+        fields=[],
+        layer="points",
+        driver="GPKG",
+        geometry_type="Point",
+        crs=crs,
+    )
+    with closing(sqlite3.connect(dst)) as con:
+        con.execute("PRAGMA defer_foreign_keys = ON")
+        con.execute(
+            """UPDATE gpkg_spatial_ref_sys
+               SET srs_id = ?, organization = ?, organization_coordsys_id = ?
+               WHERE srs_id = (SELECT srs_id FROM gpkg_geometry_columns)""",
+            (srs_id, auth_name, auth_code),
+        )
+        con.execute("UPDATE gpkg_geometry_columns SET srs_id = ?", (srs_id,))
+        con.execute("UPDATE gpkg_contents SET srs_id = ?", (srs_id,))
+        con.commit()
+    return dst
+
+
+@pytest.fixture
+def remapped_crs_gpkg(tmp_path):
+    return _write_crs_gpkg(
+        tmp_path / "remapped.gpkg", "EPSG:6680", 100001, "EPSG", 6680
+    )
+
+
+@pytest.fixture(params=["NONE", "NoNe"])
+def custom_crs_gpkg(tmp_path, request):
+    return _write_crs_gpkg(
+        tmp_path / "custom.gpkg",
+        'LOCAL_CS["Local grid",UNIT["metre",1]]',
+        100002,
+        request.param,
+        100002,
+    )
 
 
 def _reproject_gpkg(src_geojson, dst, target_crs="EPSG:6669"):
